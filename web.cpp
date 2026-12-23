@@ -1,0 +1,52 @@
+#include <Arduino.h>
+#include <WiFi.h>
+#include <WebServer.h>
+#include "web.h"
+#include "meter.h"
+#include "index_html.h"
+
+
+static WebServer server(80);
+
+static void redirectHome(){
+  server.sendHeader("Location", "/");
+  server.send(303);
+}
+
+static void handleRoot(){
+  server.send(200, "text/html", INDEX_HTML);
+}
+
+static void handleOn(){
+  meterOn = true;
+  redirectHome();
+}
+
+static void handleOff(){
+  meterOn = false;
+  redirectHome();
+}
+
+static void handleStatus() {
+  String json = "{\"meterOn\": ";
+  json += meterOn ? "true" : "false";
+  json += ", \"rssi\": ";
+  json += WiFi.RSSI();
+  json += "}";
+
+  server.send(200, "application/json", json);
+}
+
+void setupWeb() {
+  server.on("/", handleRoot);
+  server.on("/on", handleOn);
+  server.on("/off", handleOff);
+  server.on("/status", handleStatus);
+  server.begin();
+}
+
+void handleWeb() {
+  server.handleClient();
+}
+
+
