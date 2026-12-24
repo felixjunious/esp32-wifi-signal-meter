@@ -17,5 +17,9 @@ void setup(){
 void loop(){
   handleWeb();
   updateMeter();
-  updateHistory();
+
+  if (meterOn){
+    updateHistory();
+  }
+ 
 }

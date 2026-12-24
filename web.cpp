@@ -28,11 +28,27 @@ static void handleOff(){
   redirectHome();
 }
 
+static void handleLedOn() {
+  ledEnabled = true;
+  redirectHome();
+}
+
+static void handleLedOff() {
+  ledEnabled = false;
+  redirectHome();
+}
+
 static void handleStatus() {
   String json = "{\"meterOn\": ";
   json += meterOn ? "true" : "false";
+  json += ", \"ledEnabled\": ";
+  json += ledEnabled ? "true" : "false";
   json += ", \"rssi\": ";
-  json += WiFi.RSSI();
+  if (meterOn) {
+    json += WiFi.RSSI();
+  } else {
+    json += "null";        
+  }
   json += "}";
 
   server.send(200, "application/json", json);
@@ -56,6 +72,8 @@ void setupWeb() {
   server.on("/", handleRoot);
   server.on("/on", handleOn);
   server.on("/off", handleOff);
+  server.on("/led/on", handleLedOn);
+  server.on("/led/off", handleLedOff);
   server.on("/status", handleStatus);
   server.on("/history", handleHistory);
   server.begin();

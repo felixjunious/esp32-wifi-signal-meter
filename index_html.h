@@ -32,57 +32,65 @@ const char INDEX_HTML[] = R"rawliteral(
       background: var(--card); border: 1px solid var(--border);
       border-radius: 14px; padding: 20px; margin-bottom: 12px;
     }
-    .label { font-size: 0.85rem; color: var(--muted); margin: 0 0 4px; }
+    .label { font-size: 0.85rem; color: var(--muted); margin: 0 0 6px; }
     .value { font-size: 1.5rem; font-weight: 600; margin: 0; }
     .big { font-size: 3rem; line-height: 1.1; }
     .unit { font-size: 1rem; color: var(--muted); font-weight: 400; }
     .quality { margin: 6px 0 0; color: var(--muted); }
-    .chart { position: relative; margin-top: 8px; }
-    .chart svg { display: block; width: 100%; height: 120px; }
+    .off .big { color: var(--muted); }
+    .chart svg { display: block; width: 100%; height: 120px; margin-top: 8px; }
     .grid { stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 3; }
     .line { fill: none; stroke: var(--accent); stroke-width: 2;
             stroke-linejoin: round; stroke-linecap: round; }
     .axis { display: flex; justify-content: space-between;
             font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+    .control + .control { margin-top: 16px; }
     .buttons { display: flex; gap: 10px; }
     .buttons a {
       flex: 1; text-align: center; text-decoration: none;
       padding: 14px; border-radius: 10px; font-weight: 600;
       border: 1px solid var(--border); color: var(--text); background: var(--card);
     }
-    .buttons a.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .buttons a.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .hint { font-size: 0.8rem; color: var(--muted); margin: 6px 0 0; }
   </style>
 </head>
 <body>
   <main>
     <h1>WiFi Signal Meter</h1>
 
-    <div class="card">
+    <div class="card off" id="signal">
       <p class="label">Signal strength</p>
       <p class="value big"><span id="rssi">...</span> <span class="unit">dBm</span></p>
       <p class="quality" id="quality">&nbsp;</p>
     </div>
 
-    <div class="card">
+    <div class="card chart">
       <p class="label">Last 2 minutes (-30 dBm top, -90 dBm bottom)</p>
-      <div class="chart">
-        <svg viewBox="0 0 300 100" preserveAspectRatio="none">
-          <line class="grid" x1="0" x2="300" y1="33" y2="33" vector-effect="non-scaling-stroke"/>
-          <line class="grid" x1="0" x2="300" y1="67" y2="67" vector-effect="non-scaling-stroke"/>
-          <polyline id="line" class="line" points="" vector-effect="non-scaling-stroke"/>
-        </svg>
-      </div>
+      <svg viewBox="0 0 300 100" preserveAspectRatio="none">
+        <line class="grid" x1="0" x2="300" y1="33" y2="33" vector-effect="non-scaling-stroke"/>
+        <line class="grid" x1="0" x2="300" y1="67" y2="67" vector-effect="non-scaling-stroke"/>
+        <polyline id="line" class="line" points="" vector-effect="non-scaling-stroke"/>
+      </svg>
       <div class="axis"><span>2 min ago</span><span>now</span></div>
     </div>
 
     <div class="card">
-      <p class="label">Meter</p>
-      <p class="value" id="meter">...</p>
-    </div>
-
-    <div class="buttons">
-      <a href="/on" class="on">Turn ON</a>
-      <a href="/off">Turn OFF</a>
+      <div class="control">
+        <p class="label">Meter</p>
+        <div class="buttons">
+          <a href="/on" id="meter-on">Turn ON</a>
+          <a href="/off" id="meter-off">Turn OFF</a>
+        </div>
+      </div>
+      <div class="control">
+        <p class="label">LED indicator</p>
+        <div class="buttons">
+          <a href="/led/on" id="led-on">LED ON</a>
+          <a href="/led/off" id="led-off">LED OFF</a>
+        </div>
+        <p class="hint">Blinks faster as the signal gets stronger, while the meter is on.</p>
+      </div>
     </div>
   </main>
 
@@ -107,15 +115,30 @@ const char INDEX_HTML[] = R"rawliteral(
       document.getElementById('line').setAttribute('points', points.join(' '));
     }
 
+    function setActive(onId, offId, isOn) {
+      document.getElementById(onId).classList.toggle('active', isOn);
+      document.getElementById(offId).classList.toggle('active', !isOn);
+    }
+
     async function update() {
       try {
         const status = await (await fetch('/status')).json();
-        document.getElementById('meter').textContent = status.meterOn ? 'ON' : 'OFF';
-        document.getElementById('rssi').textContent = status.rssi;
-        document.getElementById('quality').textContent = quality(status.rssi);
+        setActive('meter-on', 'meter-off', status.meterOn);
+        setActive('led-on', 'led-off', status.ledEnabled);
 
-        const history = await (await fetch('/history')).json();
-        drawHistory(history);
+        const signal = document.getElementById('signal');
+        if (status.meterOn) {
+          signal.classList.remove('off');
+          document.getElementById('rssi').textContent = status.rssi;
+          document.getElementById('quality').textContent = quality(status.rssi);
+          const history = await (await fetch('/history')).json();
+          drawHistory(history);
+        } else {
+          signal.classList.add('off');
+          document.getElementById('rssi').textContent = '—';
+          document.getElementById('quality').textContent = 'Meter is off';
+          drawHistory([]);
+        }
       } catch (e) {
         // the board may be restarting; try again next time
       }
