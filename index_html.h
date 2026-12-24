@@ -37,6 +37,13 @@ const char INDEX_HTML[] = R"rawliteral(
     .big { font-size: 3rem; line-height: 1.1; }
     .unit { font-size: 1rem; color: var(--muted); font-weight: 400; }
     .quality { margin: 6px 0 0; color: var(--muted); }
+    .chart { position: relative; margin-top: 8px; }
+    .chart svg { display: block; width: 100%; height: 120px; }
+    .grid { stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 3; }
+    .line { fill: none; stroke: var(--accent); stroke-width: 2;
+            stroke-linejoin: round; stroke-linecap: round; }
+    .axis { display: flex; justify-content: space-between;
+            font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
     .buttons { display: flex; gap: 10px; }
     .buttons a {
       flex: 1; text-align: center; text-decoration: none;
@@ -57,6 +64,18 @@ const char INDEX_HTML[] = R"rawliteral(
     </div>
 
     <div class="card">
+      <p class="label">Last 2 minutes (-30 dBm top, -90 dBm bottom)</p>
+      <div class="chart">
+        <svg viewBox="0 0 300 100" preserveAspectRatio="none">
+          <line class="grid" x1="0" x2="300" y1="33" y2="33" vector-effect="non-scaling-stroke"/>
+          <line class="grid" x1="0" x2="300" y1="67" y2="67" vector-effect="non-scaling-stroke"/>
+          <polyline id="line" class="line" points="" vector-effect="non-scaling-stroke"/>
+        </svg>
+      </div>
+      <div class="axis"><span>2 min ago</span><span>now</span></div>
+    </div>
+
+    <div class="card">
       <p class="label">Meter</p>
       <p class="value" id="meter">...</p>
     </div>
@@ -68,6 +87,9 @@ const char INDEX_HTML[] = R"rawliteral(
   </main>
 
   <script>
+    const SLOTS = 60;            // same as HISTORY_SIZE on the ESP32
+    const TOP = -30, BOTTOM = -90;
+
     function quality(rssi) {
       if (rssi >= -50) return 'Excellent';
       if (rssi >= -67) return 'Good';
@@ -75,16 +97,32 @@ const char INDEX_HTML[] = R"rawliteral(
       return 'Very weak';
     }
 
-    async function update() {
-      const res = await fetch('/status');
-      const data = await res.json();
-      document.getElementById('meter').textContent = data.meterOn ? 'ON' : 'OFF';
-      document.getElementById('rssi').textContent = data.rssi;
-      document.getElementById('quality').textContent = quality(data.rssi);
+    function drawHistory(values) {
+      const points = values.map((rssi, i) => {
+        const clamped = Math.min(TOP, Math.max(BOTTOM, rssi));
+        const x = (SLOTS - values.length + i) / (SLOTS - 1) * 300;
+        const y = (TOP - clamped) / (TOP - BOTTOM) * 100;
+        return x.toFixed(1) + ',' + y.toFixed(1);
+      });
+      document.getElementById('line').setAttribute('points', points.join(' '));
     }
 
-    update();                    
-    setInterval(update, 2000);   
+    async function update() {
+      try {
+        const status = await (await fetch('/status')).json();
+        document.getElementById('meter').textContent = status.meterOn ? 'ON' : 'OFF';
+        document.getElementById('rssi').textContent = status.rssi;
+        document.getElementById('quality').textContent = quality(status.rssi);
+
+        const history = await (await fetch('/history')).json();
+        drawHistory(history);
+      } catch (e) {
+        // the board may be restarting; try again next time
+      }
+    }
+
+    update();                    // fill in the values straight away
+    setInterval(update, 2000);   // then every 2 seconds
   </script>
 </body>
 </html>

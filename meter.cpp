@@ -19,7 +19,7 @@ void updateMeter(){
   if (meterOn){
     // Constrain the led to blink within the range of these signal
     int rssi = constrain(WiFi.RSSI(), -90, -30);
-    unsigned long interval = map(rssi, -90, -30, 1000, 100);
+    unsigned long interval = map(rssi, -90, -30, 1000, 10);
 
     if (now - lastBlinkTime >= interval){
       blinkLit = !blinkLit;

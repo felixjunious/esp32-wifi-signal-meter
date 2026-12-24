@@ -4,6 +4,7 @@
 #include "web.h"
 #include "meter.h"
 #include "index_html.h"
+#include "history.h"
 
 
 static WebServer server(80);
@@ -37,11 +38,26 @@ static void handleStatus() {
   server.send(200, "application/json", json);
 }
 
+static void handleHistory(){
+  String json = "[";
+
+  for (int i = 0; i < historyCount(); i++){
+    if (i > 0){
+      json += ","; 
+    }
+    json += (int)historyAt(i);
+  }
+  json += "]";
+
+  server.send(200, "application/json", json);
+}
+
 void setupWeb() {
   server.on("/", handleRoot);
   server.on("/on", handleOn);
   server.on("/off", handleOff);
   server.on("/status", handleStatus);
+  server.on("/history", handleHistory);
   server.begin();
 }
 

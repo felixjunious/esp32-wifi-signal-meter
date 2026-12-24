@@ -1,6 +1,7 @@
 #include "meter.h"
 #include "wifi_connect.h"
 #include "web.h"
+#include "history.h"
 
 void setup(){
   Serial.begin(115200);
@@ -16,4 +17,5 @@ void setup(){
 void loop(){
   handleWeb();
   updateMeter();
+  updateHistory();
 }
